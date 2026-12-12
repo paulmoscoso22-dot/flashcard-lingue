@@ -1,0 +1,140 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-width: 520px;
+  margin: 0 auto;
+  font-family: system-ui, sans-serif;
+  color: #1f2430;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+}
+h1 { margin: 0; font-size: 1.3rem; }
+header { justify-content: flex-start; gap: 12px; }
+.titolo { display: flex; flex-direction: column; }
+.titolo small { color: #666; }
+.indietro { border: none; background: #f1f3f5; font-size: 1.2rem; padding: 8px 14px; }
+h2 { font-size: 0.95rem; color: #3b5bdb; margin: 22px 0 8px; }
+.mazzi { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.mazzi li {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 16px; border-radius: 14px; background: #fff;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.07); cursor: pointer;
+}
+.mazzi li span { color: #888; font-size: 0.9rem; }
+.coppia { display: flex; align-items: flex-end; gap: 6px; }
+.coppia label { flex: 1; }
+.coppia select { width: 100%; }
+.inverti { padding: 10px 12px; border: none; background: #f1f3f5; }
+.largo { width: 100%; margin-top: 20px; }
+
+main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 18px 24px;
+}
+
+button, select, input, .bottone {
+  font: inherit;
+  border-radius: 12px;
+  border: 1px solid #d6d9e0;
+  background: #fff;
+  padding: 10px 14px;
+  color: inherit;
+  cursor: pointer;
+}
+.pieno { width: 100%; background: #3b5bdb; color: #fff; border: none; margin-bottom: 12px; }
+
+.contatore { text-align: center; color: #888; margin: 4px 0 12px; }
+
+/* Carta che si gira */
+.carta {
+  position: relative;
+  height: 320px;
+  perspective: 1000px;
+  cursor: pointer;
+}
+.faccia {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  border-radius: 22px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.1);
+  backface-visibility: hidden;
+  transition: transform 0.45s;
+  padding: 20px;
+  text-align: center;
+}
+.fronte { background: #fff; }
+.retro { background: #edf2ff; transform: rotateY(180deg); }
+.carta.girata .fronte { transform: rotateY(-180deg); }
+.carta.girata .retro { transform: rotateY(0); }
+.parola { font-size: 2.2rem; font-weight: 600; }
+.faccia small { color: #888; }
+.audio { font-size: 1.5rem; border: none; background: #f1f3f5; border-radius: 50%; width: 56px; height: 56px; padding: 0; }
+
+.risposte { display: flex; gap: 12px; margin-top: 18px; }
+.risposte button { flex: 1; padding: 16px; border: none; color: #fff; font-weight: 600; }
+.no { background: #e8590c; }
+.si { background: #2f9e44; }
+
+.vuoto { text-align: center; color: #666; padding: 40px 0; }
+
+.lista { list-style: none; padding: 0; margin: 0; }
+.lista li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 4px;
+  border-bottom: 1px solid #eee;
+  cursor: pointer;
+}
+.lista li div { display: flex; flex-direction: column; }
+.lista li span { color: #666; }
+.lista .audio { width: 44px; height: 44px; font-size: 1.2rem; }
+
+.backup { display: flex; gap: 10px; margin-top: 24px; }
+.backup > * { flex: 1; text-align: center; }
+
+.modulo { display: flex; flex-direction: column; gap: 14px; }
+.modulo label { display: flex; flex-direction: column; gap: 6px; font-weight: 500; }
+.modulo input { font-size: 1.1rem; }
+.modulo small { color: #888; margin-top: -6px; }
+.riga-audio { display: flex; flex-wrap: wrap; gap: 8px; }
+.rec { background: #e03131; color: #fff; border: none; }
+.elimina { color: #e03131; border-color: #e03131; }
+
+nav {
+  display: flex;
+  border-top: 1px solid #eee;
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  gap: 6px;
+}
+nav button { flex: 1; border: none; background: none; }
+nav .attivo { background: #edf2ff; color: #3b5bdb; font-weight: 600; }
+
+.avviso {
+  position: fixed;
+  left: 50%;
+  bottom: 90px;
+  transform: translateX(-50%);
+  background: #1f2430;
+  color: #fff;
+  padding: 10px 16px;
+  border-radius: 12px;
+}
+
+.finito { display: flex; flex-direction: column; gap: 10px; }
+.grande { font-size: 2rem; margin: 0; color: #1f2430; }
+.lista li .azioni { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+.stato { font-size: 0.8rem; padding: 6px 10px; color: #888; }
+.stato.sa { color: #2f9e44; border-color: #2f9e44; background: #ebfbee; }

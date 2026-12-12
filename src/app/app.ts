@@ -1,0 +1,392 @@
+import { Component, computed, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { db, Carta, Mazzo } from './db';
+
+type Vista = 'mazzi' | 'mazzoForm' | 'studio' | 'lista' | 'modifica';
+
+export const LINGUE = [
+  { codice: 'it-IT', nome: 'Italiano' },
+  { codice: 'en-US', nome: 'Inglese' },
+  { codice: 'es-ES', nome: 'Spagnolo' },
+  { codice: 'fr-FR', nome: 'Francese' },
+  { codice: 'de-DE', nome: 'Tedesco' },
+  { codice: 'pt-PT', nome: 'Portoghese' },
+  { codice: 'ja-JP', nome: 'Giapponese' },
+];
+
+interface Gruppo {
+  nome: string;                                  // es. "Spagnolo → Tedesco"
+  mazzi: { mazzo: Mazzo; quante: number; imparate: number }[];
+}
+
+@Component({
+  selector: 'app-root',
+  imports: [FormsModule],
+  templateUrl: './app.html',
+  styleUrl: './app.css',
+})
+export class App {
+  lingue = LINGUE;
+  vista = signal<Vista>('mazzi');
+
+  // Mazzi
+  gruppi = signal<Gruppo[]>([]);
+  mazzo = signal<Mazzo | null>(null);      // il mazzo aperto
+  bozzaMazzo: Mazzo = this.nuovoMazzoVuoto();
+  confermaEliminaMazzo = signal(false);
+
+  // Carte del mazzo aperto
+  carte = signal<Carta[]>([]);
+
+  // Studio
+  mazzoStudio = signal<Carta[]>([]);
+  girata = signal(false);
+  cartaAttuale = computed(() => this.mazzoStudio()[0]); // la prima della fila
+  imparate = computed(() => this.carte().filter((c) => c.livello > 0).length);
+
+  // Modifica carta
+  bozza!: Carta;
+  registrando = signal(false);
+  confermaElimina = signal(false);
+  private recorder?: MediaRecorder;
+
+  // Avvisi
+  messaggio = signal('');
+  private timerMsg?: number;
+
+  constructor() {
+    this.caricaMazzi();
+  }
+
+  nomeLingua(codice: string) {
+    return this.lingue.find((l) => l.codice === codice)?.nome ?? codice;
+  }
+
+  coppia(m: { lingua: string; linguaBase: string }) {
+    return `${this.nomeLingua(m.lingua)} → ${this.nomeLingua(m.linguaBase)}`;
+  }
+
+  // ---------- MAZZI ----------
+  async caricaMazzi() {
+    const mazzi = await db.mazzi.toArray();
+    const gruppi = new Map<string, Gruppo>();
+    for (const m of mazzi.sort((a, b) => a.titolo.localeCompare(b.titolo))) {
+      const nome = this.coppia(m);
+      if (!gruppi.has(nome)) gruppi.set(nome, { nome, mazzi: [] });
+      const carte = await db.carte.where('mazzoId').equals(m.id!).toArray();
+      const imparate = carte.filter((c) => c.livello > 0).length;
+      gruppi.get(nome)!.mazzi.push({ mazzo: m, quante: carte.length, imparate });
+    }
+    this.gruppi.set([...gruppi.values()].sort((a, b) => a.nome.localeCompare(b.nome)));
+  }
+
+  nuovoMazzoVuoto(): Mazzo {
+    return {
+      titolo: '',
+      lingua: localStorage.getItem('lingua') ?? 'es-ES',
+      linguaBase: localStorage.getItem('linguaBase') ?? 'it-IT',
+      creato: Date.now(),
+    };
+  }
+
+  nuovoMazzo() {
+    this.bozzaMazzo = this.nuovoMazzoVuoto();
+    this.confermaEliminaMazzo.set(false);
+    this.vista.set('mazzoForm');
+  }
+
+  modificaMazzo() {
+    this.bozzaMazzo = { ...this.mazzo()! };
+    this.confermaEliminaMazzo.set(false);
+    this.vista.set('mazzoForm');
+  }
+
+  invertiBozzaMazzo() {
+    const a = this.bozzaMazzo.lingua;
+    this.bozzaMazzo.lingua = this.bozzaMazzo.linguaBase;
+    this.bozzaMazzo.linguaBase = a;
+  }
+
+  async salvaMazzo() {
+    const m = this.bozzaMazzo;
+    m.titolo = m.titolo.trim();
+    if (!m.titolo) return;
+    localStorage.setItem('lingua', m.lingua);
+    localStorage.setItem('linguaBase', m.linguaBase);
+    const id = await db.mazzi.put(m);
+    // Se cambiano le lingue, aggiorno anche le carte
+    await db.carte.where('mazzoId').equals(id).modify({ lingua: m.lingua, linguaBase: m.linguaBase });
+    await this.caricaMazzi();
+    this.apriMazzo((await db.mazzi.get(id))!);
+  }
+
+  async eliminaMazzo() {
+    const m = this.mazzo();
+    if (!m?.id) return;
+    if (!this.confermaEliminaMazzo()) {
+      this.confermaEliminaMazzo.set(true);
+      return;
+    }
+    await db.carte.where('mazzoId').equals(m.id).delete();
+    await db.mazzi.delete(m.id);
+    this.mazzo.set(null);
+    await this.caricaMazzi();
+    this.vista.set('mazzi');
+    this.avvisa('Mazzo eliminato.');
+  }
+
+  async apriMazzo(m: Mazzo) {
+    this.mazzo.set(m);
+    await this.caricaCarte();
+    this.vista.set(this.carte().length ? 'studio' : 'lista');
+  }
+
+  async tornaAiMazzi() {
+    this.mazzo.set(null);
+    await this.caricaMazzi();
+    this.vista.set('mazzi');
+  }
+
+  // ---------- CARTE ----------
+  async caricaCarte() {
+    const m = this.mazzo();
+    if (!m?.id) return;
+    const tutte = await db.carte.where('mazzoId').equals(m.id).toArray();
+    this.carte.set(tutte.sort((a, b) => b.creata - a.creata));
+    this.preparaMazzo();
+  }
+
+  // Solo le carte che non sai ancora, mescolate
+  preparaMazzo() {
+    const m = this.carte()
+      .filter((c) => c.livello === 0)
+      .map((c) => ({ c, r: Math.random() }))
+      .sort((a, b) => a.r - b.r)
+      .map((x) => x.c);
+    this.mazzoStudio.set(m);
+    this.girata.set(false);
+  }
+
+  gira() {
+    this.girata.update((v) => !v);
+  }
+
+  // "La so": la carta esce e non torna più.
+  // "Non la so": la carta va in fondo alla fila e torna dopo.
+  async rispondi(laSo: boolean) {
+    const c = this.cartaAttuale();
+    if (!c?.id) return;
+    const [, ...resto] = this.mazzoStudio();
+    if (laSo) {
+      await db.carte.update(c.id, { livello: 1 });
+      this.carte.update((tutte) => tutte.map((x) => (x.id === c.id ? { ...x, livello: 1 } : x)));
+      this.mazzoStudio.set(resto);
+    } else {
+      this.mazzoStudio.set([...resto, c]);
+    }
+    this.girata.set(false);
+  }
+
+  // Rimette tutte le carte del mazzo da studiare
+  async ricominciaTutto() {
+    const m = this.mazzo();
+    if (!m?.id) return;
+    await db.carte.where('mazzoId').equals(m.id).modify({ livello: 0 });
+    await this.caricaCarte();
+    this.vista.set('studio');
+  }
+
+  // Dalla lista: segna una carta come "da studiare" o "la so"
+  async cambiaStato(c: Carta, event: Event) {
+    event.stopPropagation();
+    const livello = c.livello > 0 ? 0 : 1;
+    await db.carte.update(c.id!, { livello });
+    await this.caricaCarte();
+  }
+
+  nuovaBozza(): Carta {
+    const m = this.mazzo()!;
+    return {
+      mazzoId: m.id!,
+      parola: '',
+      traduzione: '',
+      lingua: m.lingua,
+      linguaBase: m.linguaBase,
+      livello: 0,
+      creata: Date.now(),
+    };
+  }
+
+  nuova() {
+    this.bozza = this.nuovaBozza();
+    this.confermaElimina.set(false);
+    this.vista.set('modifica');
+  }
+
+  modifica(c: Carta) {
+    this.bozza = { ...c };
+    this.confermaElimina.set(false);
+    this.vista.set('modifica');
+  }
+
+  async salva() {
+    if (!this.bozza.parola.trim() || !this.bozza.traduzione.trim()) return;
+    this.bozza.parola = this.bozza.parola.trim();
+    this.bozza.traduzione = this.bozza.traduzione.trim();
+    const nuova = !this.bozza.id; // put() aggiunge l'id, quindi lo controllo prima
+    await db.carte.put(this.bozza);
+    await this.caricaCarte();
+    if (nuova) {
+      this.avvisa('Carta aggiunta.');
+      this.bozza = this.nuovaBozza(); // pronta per la prossima carta
+    } else {
+      this.vista.set('lista');
+    }
+  }
+
+  async elimina(c: Carta) {
+    if (!c.id) return;
+    // Primo tocco: chiede conferma. Secondo tocco: elimina.
+    if (!this.confermaElimina()) {
+      this.confermaElimina.set(true);
+      return;
+    }
+    this.confermaElimina.set(false);
+    await db.carte.delete(c.id);
+    await this.caricaCarte();
+    this.vista.set('lista');
+  }
+
+  // ---------- AUDIO ----------
+  // retro = true -> legge la traduzione nella lingua base
+  ascolta(c: Carta, event?: Event, retro = false) {
+    event?.stopPropagation();
+    if (retro) {
+      this.parla(c.traduzione, c.linguaBase);
+      return;
+    }
+    if (c.audio) {
+      const url = URL.createObjectURL(c.audio);
+      const a = new Audio(url);
+      a.onended = () => URL.revokeObjectURL(url);
+      a.play();
+      return;
+    }
+    this.parla(c.parola, c.lingua);
+  }
+
+  private parla(testo: string, lingua: string) {
+    speechSynthesis.cancel();
+    const voce = new SpeechSynthesisUtterance(testo);
+    voce.lang = lingua;
+    voce.rate = 0.9;
+    speechSynthesis.speak(voce);
+  }
+
+  async registra() {
+    if (this.registrando()) {
+      this.recorder?.stop();
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const pezzi: Blob[] = [];
+      this.recorder = new MediaRecorder(stream);
+      this.recorder.ondataavailable = (e) => pezzi.push(e.data);
+      this.recorder.onstop = () => {
+        this.bozza.audio = new Blob(pezzi, { type: this.recorder?.mimeType });
+        stream.getTracks().forEach((t) => t.stop());
+        this.registrando.set(false);
+      };
+      this.recorder.start();
+      this.registrando.set(true);
+    } catch {
+      this.avvisa('Non riesco a usare il microfono.');
+    }
+  }
+
+  togliAudio() {
+    this.bozza.audio = undefined;
+  }
+
+  avvisa(testo: string) {
+    this.messaggio.set(testo);
+    clearTimeout(this.timerMsg);
+    this.timerMsg = setTimeout(() => this.messaggio.set(''), 2500) as unknown as number;
+  }
+
+  // ---------- BACKUP ----------
+  async esporta() {
+    const mazzi = await db.mazzi.toArray();
+    const carte = await db.carte.toArray();
+    const dati = {
+      versione: 3,
+      mazzi,
+      carte: await Promise.all(
+        carte.map(async (c) => ({
+          ...c,
+          id: undefined,
+          audio: c.audio ? await blobInBase64(c.audio) : undefined,
+        })),
+      ),
+    };
+    const file = new Blob([JSON.stringify(dati)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = `flashcard-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+  }
+
+  async importa(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    try {
+      const dati = JSON.parse(await file.text());
+      // Vecchio formato (solo carte) -> un mazzo per coppia di lingue
+      const mazziVecchi: Mazzo[] = Array.isArray(dati) ? [] : dati.mazzi;
+      const carteVecchie: any[] = Array.isArray(dati) ? dati : dati.carte;
+
+      const nuoviId = new Map<number | string, number>();
+      for (const m of mazziVecchi) {
+        const id = await db.mazzi.add({ titolo: m.titolo, lingua: m.lingua, linguaBase: m.linguaBase, creato: m.creato ?? Date.now() });
+        nuoviId.set(m.id!, id);
+      }
+      for (const d of carteVecchie) {
+        const linguaBase = d.linguaBase ?? 'it-IT';
+        let mazzoId = nuoviId.get(d.mazzoId);
+        if (mazzoId === undefined) {
+          const chiave = `${d.lingua}|${linguaBase}`;
+          mazzoId = nuoviId.get(chiave);
+          if (mazzoId === undefined) {
+            mazzoId = await db.mazzi.add({ titolo: 'Importate', lingua: d.lingua, linguaBase, creato: Date.now() });
+            nuoviId.set(chiave, mazzoId);
+          }
+        }
+        await db.carte.add({
+          mazzoId,
+          parola: d.parola,
+          traduzione: d.traduzione,
+          lingua: d.lingua,
+          linguaBase,
+          livello: d.livello ?? 0,
+          creata: d.creata ?? Date.now(),
+          audio: d.audio ? await (await fetch(d.audio)).blob() : undefined,
+        });
+      }
+      this.avvisa(`Importate ${carteVecchie.length} carte.`);
+      await this.caricaMazzi();
+    } catch {
+      this.avvisa('File non valido.');
+    }
+    input.value = '';
+  }
+}
+
+function blobInBase64(b: Blob): Promise<string> {
+  return new Promise((ok) => {
+    const r = new FileReader();
+    r.onload = () => ok(r.result as string);
+    r.readAsDataURL(b);
+  });
+}

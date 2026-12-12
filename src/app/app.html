@@ -1,0 +1,191 @@
+<header>
+  @if (mazzo(); as m) {
+    <button class="indietro" (click)="tornaAiMazzi()" aria-label="Torna ai mazzi">←</button>
+    <div class="titolo">
+      <h1>{{ m.titolo }}</h1>
+      <small>{{ coppia(m) }}</small>
+    </div>
+  } @else {
+    <h1>Flashcard</h1>
+  }
+</header>
+
+<main>
+  @switch (vista()) {
+    <!-- ===== PAGINA INIZIALE: I MAZZI ===== -->
+    @case ('mazzi') {
+      <button class="pieno" (click)="nuovoMazzo()">+ Nuovo mazzo</button>
+
+      @for (g of gruppi(); track g.nome) {
+        <h2>{{ g.nome }}</h2>
+        <ul class="mazzi">
+          @for (x of g.mazzi; track x.mazzo.id) {
+            <li (click)="apriMazzo(x.mazzo)">
+              <strong>{{ x.mazzo.titolo }}</strong>
+              <span>{{ x.imparate }} / {{ x.quante }} imparate</span>
+            </li>
+          }
+        </ul>
+      } @empty {
+        <div class="vuoto">
+          <p>Non hai ancora nessun mazzo.</p>
+          <p>Crea il primo, per esempio <em>"Animali"</em> Spagnolo → Tedesco.</p>
+        </div>
+      }
+
+      <div class="backup">
+        <button (click)="esporta()">⬇ Esporta backup</button>
+        <label class="bottone">
+          ⬆ Importa backup
+          <input type="file" accept=".json" (change)="importa($event)" hidden />
+        </label>
+      </div>
+    }
+
+    <!-- ===== NUOVO / MODIFICA MAZZO ===== -->
+    @case ('mazzoForm') {
+      <form class="modulo" (ngSubmit)="salvaMazzo()">
+        <label>
+          Titolo del mazzo
+          <input name="titolo" [(ngModel)]="bozzaMazzo.titolo" required placeholder="es. Animali, Verbi, Viaggio" autocomplete="off" />
+        </label>
+
+        <div class="coppia">
+          <label>
+            Lingua da imparare
+            <select name="lingua" [(ngModel)]="bozzaMazzo.lingua">
+              @for (l of lingue; track l.codice) {
+                <option [value]="l.codice">{{ l.nome }}</option>
+              }
+            </select>
+          </label>
+          <button type="button" class="inverti" (click)="invertiBozzaMazzo()" aria-label="Inverti lingue">⇄</button>
+          <label>
+            Traduzione in
+            <select name="linguaBase" [(ngModel)]="bozzaMazzo.linguaBase">
+              @for (l of lingue; track l.codice) {
+                <option [value]="l.codice">{{ l.nome }}</option>
+              }
+            </select>
+          </label>
+        </div>
+
+        <button type="submit" class="pieno">{{ bozzaMazzo.id ? 'Salva' : 'Crea mazzo' }}</button>
+        <button type="button" (click)="bozzaMazzo.id ? apriMazzo(mazzo()!) : tornaAiMazzi()">Annulla</button>
+        @if (bozzaMazzo.id) {
+          <button type="button" class="elimina" (click)="eliminaMazzo()">
+            {{ confermaEliminaMazzo() ? 'Tocca ancora: elimina mazzo e carte' : 'Elimina mazzo' }}
+          </button>
+        }
+      </form>
+    }
+
+    <!-- ===== STUDIO ===== -->
+    @case ('studio') {
+      @if (cartaAttuale(); as c) {
+        <p class="contatore">Da imparare: {{ mazzoStudio().length }} · Imparate: {{ imparate() }} / {{ carte().length }}</p>
+
+        <div class="carta" [class.girata]="girata()" (click)="gira()">
+          <div class="faccia fronte">
+            <span class="parola">{{ c.parola }}</span>
+            <button class="audio" (click)="ascolta(c, $event)">🔊</button>
+            <small>Tocca per girare</small>
+          </div>
+          <div class="faccia retro">
+            <span class="parola">{{ c.traduzione }}</span>
+            <button class="audio" (click)="ascolta(c, $event, true)">🔊</button>
+            <small>{{ c.parola }}</small>
+          </div>
+        </div>
+
+        @if (girata()) {
+          <div class="risposte">
+            <button class="no" (click)="rispondi(false)">Non la so</button>
+            <button class="si" (click)="rispondi(true)">La so</button>
+          </div>
+        }
+      } @else if (carte().length) {
+        <div class="vuoto finito">
+          <p class="grande">🎉 Bravo!</p>
+          <p>Sai tutte le {{ carte().length }} carte di questo mazzo.</p>
+          <button class="pieno" (click)="ricominciaTutto()">↺ Ripassa tutto da capo</button>
+          <button (click)="nuova()">+ Aggiungi altre carte</button>
+        </div>
+      } @else {
+        <div class="vuoto">
+          <p>Questo mazzo è vuoto.</p>
+          <button (click)="nuova()">+ Aggiungi la prima carta</button>
+        </div>
+      }
+    }
+
+    <!-- ===== LISTA CARTE ===== -->
+    @case ('lista') {
+      <button class="pieno" (click)="nuova()">+ Nuova carta</button>
+      <ul class="lista">
+        @for (c of carte(); track c.id) {
+          <li (click)="modifica(c)">
+            <div>
+              <strong>{{ c.parola }}</strong>
+              <span>{{ c.traduzione }}</span>
+            </div>
+            <div class="azioni">
+              <button class="stato" [class.sa]="c.livello > 0" (click)="cambiaStato(c, $event)"
+                [attr.aria-label]="c.livello > 0 ? 'La so: tocca per ristudiarla' : 'Da studiare: tocca per segnarla come saputa'">
+                {{ c.livello > 0 ? '✓ La so' : 'Da studiare' }}
+              </button>
+              <button class="audio" (click)="ascolta(c, $event)">🔊</button>
+            </div>
+          </li>
+        } @empty {
+          <li class="vuoto">Ancora nessuna carta in questo mazzo.</li>
+        }
+      </ul>
+      <button class="largo" (click)="modificaMazzo()">✎ Modifica titolo o lingue del mazzo</button>
+    }
+
+    <!-- ===== NUOVA / MODIFICA CARTA ===== -->
+    @case ('modifica') {
+      <form class="modulo" (ngSubmit)="salva()">
+        <label>
+          Parola in {{ nomeLingua(bozza.lingua) }}
+          <input name="parola" [(ngModel)]="bozza.parola" required autocomplete="off" />
+        </label>
+        <label>
+          Traduzione in {{ nomeLingua(bozza.linguaBase) }}
+          <input name="traduzione" [(ngModel)]="bozza.traduzione" required autocomplete="off" />
+        </label>
+
+        <div class="riga-audio">
+          <button type="button" (click)="ascolta(bozza)" [disabled]="!bozza.parola">🔊 Ascolta</button>
+          <button type="button" (click)="registra()" [class.rec]="registrando()">
+            {{ registrando() ? '⏹ Ferma' : '🎤 Registra' }}
+          </button>
+          @if (bozza.audio) {
+            <button type="button" (click)="togliAudio()">✕ Usa voce automatica</button>
+          }
+        </div>
+        <small>Senza registrazione, il telefono legge la parola da solo.</small>
+
+        <button type="submit" class="pieno">{{ bozza.id ? 'Salva' : 'Aggiungi' }}</button>
+        @if (bozza.id) {
+          <button type="button" class="elimina" (click)="elimina(bozza)">
+            {{ confermaElimina() ? 'Tocca ancora per eliminare' : 'Elimina carta' }}
+          </button>
+        }
+      </form>
+    }
+  }
+</main>
+
+@if (messaggio()) {
+  <div class="avviso">{{ messaggio() }}</div>
+}
+
+@if (mazzo()) {
+  <nav>
+    <button [class.attivo]="vista() === 'studio'" (click)="preparaMazzo(); vista.set('studio')">📖 Studia</button>
+    <button [class.attivo]="vista() === 'lista'" (click)="vista.set('lista')">🗂 Carte</button>
+    <button [class.attivo]="vista() === 'modifica'" (click)="nuova()">＋ Nuova</button>
+  </nav>
+}
