@@ -83,7 +83,15 @@
     <!-- ===== STUDIO ===== -->
     @case ('studio') {
       @if (cartaAttuale(); as c) {
-        <p class="contatore">Da imparare: {{ mazzoStudio().length }} · Imparate: {{ imparate() }} / {{ carte().length }}</p>
+        <div class="progresso">
+          <div class="progresso-testo">
+            <strong>{{ mazzoStudio().length === 1 ? 'Manca 1 carta' : 'Mancano ' + mazzoStudio().length + ' carte' }}</strong>
+            <span>{{ imparate() }} / {{ carte().length }} imparate</span>
+          </div>
+          <div class="barra" role="progressbar" [attr.aria-valuenow]="imparate()" aria-valuemin="0" [attr.aria-valuemax]="carte().length">
+            <div class="barra-piena" [style.width.%]="percentuale()"></div>
+          </div>
+        </div>
 
         <div class="carta" [class.girata]="girata()" (click)="gira()">
           <div class="faccia fronte">

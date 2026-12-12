@@ -170,3 +170,11 @@ h2 { font-size: 1.05rem; }
 nav { gap: 4px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: #fff; }
 nav button { min-height: 60px; font-size: 1rem; border-radius: 14px; }
 .avviso { font-size: 1rem; bottom: calc(96px + env(safe-area-inset-bottom)); }
+
+/* Barra di avanzamento nello studio */
+.progresso { margin: 4px 0 16px; }
+.progresso-testo { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; }
+.progresso-testo strong { font-size: 1.25rem; color: #1f2430; }
+.progresso-testo span { font-size: 0.95rem; color: #666; }
+.barra { height: 14px; background: #e3e7f0; border-radius: 99px; overflow: hidden; }
+.barra-piena { height: 100%; background: #2f9e44; border-radius: 99px; transition: width 0.4s; }

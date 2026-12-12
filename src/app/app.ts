@@ -43,6 +43,7 @@ export class App {
   girata = signal(false);
   cartaAttuale = computed(() => this.mazzoStudio()[0]); // la prima della fila
   imparate = computed(() => this.carte().filter((c) => c.livello > 0).length);
+  percentuale = computed(() => (this.carte().length ? Math.round((this.imparate() / this.carte().length) * 100) : 0));
 
   // Modifica carta
   bozza!: Carta;
