@@ -53,5 +53,10 @@
       "type": "image/png",
       "purpose": "maskable any"
     }
-  ]
+  ],
+  "orientation": "portrait",
+  "theme_color": "#3b5bdb",
+  "background_color": "#f6f7fb",
+  "lang": "it",
+  "description": "Flashcard per imparare le lingue"
 }
