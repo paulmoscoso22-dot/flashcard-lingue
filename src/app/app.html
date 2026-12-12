@@ -83,45 +83,43 @@
     <!-- ===== STUDIO ===== -->
     @case ('studio') {
       @if (cartaAttuale(); as c) {
-        <div class="progresso">
-          <div class="progresso-testo">
-            <strong>Carta {{ posizione() + 1 }} di {{ giro().length }}</strong>
-            <span>Giro {{ numeroGiro() }}</span>
+        <div class="studio">
+          <div class="progresso">
+            <div class="progresso-testo">
+              <strong>Carta {{ posizione() + 1 }} di {{ giro().length }}</strong>
+              <span>Giro {{ numeroGiro() }}</span>
+              <button class="ordine" (click)="cambiaOrdine()" [attr.aria-label]="ordineFisso() ? 'Ordine fisso: tocca per mescolare' : 'Mescolate: tocca per ordine fisso'">
+                {{ ordineFisso() ? '➡ Fisso' : '🔀 Mescola' }}
+              </button>
+            </div>
+            <div class="barra" role="progressbar" [attr.aria-valuenow]="posizione()" aria-valuemin="0" [attr.aria-valuemax]="giro().length">
+              <div class="barra-piena" [style.width.%]="percentuale()"></div>
+            </div>
+            <div class="numeri">
+              <div><strong>{{ mancano() }}</strong><span>da scorrere</span></div>
+              <div class="rosso"><strong>{{ sbagliate().length }}</strong><span>non le so</span></div>
+              <div class="verde"><strong>{{ imparate() }}/{{ carte().length }}</strong><span>imparate</span></div>
+            </div>
           </div>
-          <div class="barra" role="progressbar" [attr.aria-valuenow]="posizione()" aria-valuemin="0" [attr.aria-valuemax]="giro().length">
-            <div class="barra-piena" [style.width.%]="percentuale()"></div>
-          </div>
-          <div class="numeri">
-            <div><strong>{{ mancano() }}</strong><span>da scorrere</span></div>
-            <div class="rosso"><strong>{{ sbagliate().length }}</strong><span>non le so</span></div>
-            <div class="verde"><strong>{{ imparate() }}/{{ carte().length }}</strong><span>imparate</span></div>
-          </div>
-          <div class="progresso-sotto">
-            <button class="ordine" (click)="cambiaOrdine()">
-              {{ ordineFisso() ? '➡ Ordine fisso' : '🔀 Mescolate' }}
-            </button>
-          </div>
-        </div>
 
-        <div class="carta" [class.girata]="girata()" (click)="gira()">
-          <div class="faccia fronte">
-            <span class="parola">{{ c.parola }}</span>
-            <button class="audio" (click)="ascolta(c, $event)">🔊</button>
-            <small>Tocca per girare</small>
+          <div class="carta" [class.girata]="girata()" (click)="gira()">
+            <div class="faccia fronte">
+              <span class="parola">{{ c.parola }}</span>
+              <button class="audio" (click)="ascolta(c, $event)" aria-label="Ascolta">🔊</button>
+              <small>Tocca per girare</small>
+            </div>
+            <div class="faccia retro">
+              <span class="parola">{{ c.traduzione }}</span>
+              <button class="audio" (click)="ascolta(c, $event, true)" aria-label="Ascolta">🔊</button>
+              <small>{{ c.parola }}</small>
+            </div>
           </div>
-          <div class="faccia retro">
-            <span class="parola">{{ c.traduzione }}</span>
-            <button class="audio" (click)="ascolta(c, $event, true)">🔊</button>
-            <small>{{ c.parola }}</small>
-          </div>
-        </div>
 
-        @if (girata()) {
           <div class="risposte">
             <button class="no" (click)="rispondi(false)">Non la so</button>
             <button class="si" (click)="rispondi(true)">La so</button>
           </div>
-        }
+        </div>
       } @else if (carte().length) {
         <div class="vuoto finito">
           <p class="grande">🎉 Bravo!</p>
