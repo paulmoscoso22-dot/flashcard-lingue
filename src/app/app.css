@@ -219,3 +219,34 @@ main { display: flex; flex-direction: column; min-height: 0; }
   .studio .faccia small { display: none; }
   nav button { min-height: 50px; }
 }
+
+/* ===== Trascinare la carta ===== */
+.studio .carta {
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  transition: transform 0.22s ease-out;
+  will-change: transform;
+}
+.studio .carta.trascina { transition: none; }
+.studio .carta.senza-anim, .studio .carta.senza-anim .faccia { transition: none; }
+.etichetta {
+  position: absolute;
+  top: 18px;
+  z-index: 2;
+  padding: 6px 14px;
+  border-radius: 10px;
+  font-weight: 700;
+  font-size: 1.2rem;
+  border: 3px solid;
+  pointer-events: none;
+  background: #fff;
+}
+.etichetta-no { right: 16px; color: #e8590c; border-color: #e8590c; transform: rotate(8deg); }
+.etichetta-si { left: 16px; color: #2f9e44; border-color: #2f9e44; transform: rotate(-8deg); }
+.suggerimento { flex: none; display: flex; justify-content: space-between; padding: 2px 6px 4px; font-size: 1rem; font-weight: 600; }
+.no-testo { color: #e8590c; }
+.si-testo { color: #2f9e44; }
+
+/* Messaggi in alto, così non coprono la carta */
+.avviso { top: calc(12px + env(safe-area-inset-top)); bottom: auto; z-index: 10; max-width: 90%; text-align: center; }

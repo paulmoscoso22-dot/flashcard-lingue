@@ -102,7 +102,20 @@
             </div>
           </div>
 
-          <div class="carta" [class.girata]="girata()" (click)="gira()">
+          <div
+            class="carta"
+            [class.girata]="girata()"
+            [class.trascina]="trascinando()"
+            [class.senza-anim]="senzaAnimazione()"
+            [style.transform]="trasformazione()"
+            (pointerdown)="inizio($event)"
+            (pointermove)="muovi($event)"
+            (pointerup)="fine()"
+            (pointercancel)="fine()"
+            (click)="tocca()"
+          >
+            <div class="etichetta etichetta-no" [style.opacity]="dx() < 0 ? -dx() / 90 : 0">Non la so</div>
+            <div class="etichetta etichetta-si" [style.opacity]="dx() > 0 ? dx() / 90 : 0">La so</div>
             <div class="faccia fronte">
               <span class="parola">{{ c.parola }}</span>
               <button class="audio" (click)="ascolta(c, $event)" aria-label="Ascolta">🔊</button>
@@ -115,9 +128,9 @@
             </div>
           </div>
 
-          <div class="risposte">
-            <button class="no" (click)="rispondi(false)">Non la so</button>
-            <button class="si" (click)="rispondi(true)">La so</button>
+          <div class="suggerimento" aria-hidden="true">
+            <span class="no-testo">← Non la so</span>
+            <span class="si-testo">La so →</span>
           </div>
         </div>
       } @else if (carte().length) {

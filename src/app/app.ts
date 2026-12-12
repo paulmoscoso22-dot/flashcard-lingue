@@ -1,4 +1,4 @@
-import { Component, computed, signal } from '@angular/core';
+import { Component, HostListener, computed, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { db, Carta, Mazzo } from './db';
 
@@ -189,6 +189,87 @@ export class App {
 
   gira() {
     this.girata.update((v) => !v);
+  }
+
+  // ---------- TRASCINARE LA CARTA ----------
+  // Sinistra = "Non la so", destra = "La so"
+  dx = signal(0);
+  trascinando = signal(false);
+  senzaAnimazione = signal(false);
+  trasformazione = computed(() => `translateX(${this.dx()}px) rotate(${this.dx() / 18}deg)`);
+  private x0 = 0;
+  private y0 = 0;
+  private mosso = false;
+  private uscendo = false;
+  private larghezza = 300;
+
+  inizio(e: PointerEvent) {
+    if (this.uscendo) return;
+    this.x0 = e.clientX;
+    this.y0 = e.clientY;
+    this.mosso = false;
+    this.larghezza = (e.currentTarget as HTMLElement).offsetWidth;
+    this.trascinando.set(true);
+  }
+
+  muovi(e: PointerEvent) {
+    if (!this.trascinando()) return;
+    const dx = e.clientX - this.x0;
+    if (!this.mosso) {
+      if (Math.abs(dx) < 10 || Math.abs(dx) < Math.abs(e.clientY - this.y0)) return;
+      this.mosso = true;
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {}
+    }
+    this.dx.set(dx);
+  }
+
+  fine() {
+    if (!this.trascinando()) return;
+    this.trascinando.set(false);
+    const soglia = Math.min(100, this.larghezza * 0.25);
+    if (this.mosso && Math.abs(this.dx()) > soglia) this.esci(this.dx() > 0);
+    else this.dx.set(0);
+  }
+
+  // Tocco senza trascinare = gira la carta
+  tocca() {
+    if (this.mosso) {
+      this.mosso = false;
+      return;
+    }
+    this.gira();
+  }
+
+  esci(laSo: boolean) {
+    if (this.uscendo) return;
+    this.uscendo = true;
+    this.dx.set((laSo ? 1 : -1) * this.larghezza * 1.6);
+    setTimeout(async () => {
+      this.senzaAnimazione.set(true); // la carta nuova arriva senza far vedere la risposta
+      await this.rispondi(laSo);
+      this.dx.set(0);
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          this.senzaAnimazione.set(false);
+          this.uscendo = false;
+        }),
+      );
+    }, 220);
+  }
+
+  // Sul PC: freccia sinistra / destra, spazio per girare
+  @HostListener('document:keydown', ['$event'])
+  tasto(e: KeyboardEvent) {
+    if (this.vista() !== 'studio' || !this.cartaAttuale()) return;
+    if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
+    if (e.key === 'ArrowLeft') this.esci(false);
+    else if (e.key === 'ArrowRight') this.esci(true);
+    else if (e.key === ' ') {
+      e.preventDefault();
+      this.gira();
+    }
   }
 
   // Ogni risposta fa andare avanti di una carta.
