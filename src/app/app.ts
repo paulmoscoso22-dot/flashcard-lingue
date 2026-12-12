@@ -39,11 +39,16 @@ export class App {
   carte = signal<Carta[]>([]);
 
   // Studio
-  mazzoStudio = signal<Carta[]>([]);
+  giro = signal<Carta[]>([]);          // le carte di questo giro
+  posizione = signal(0);               // a che carta sei arrivato nel giro
+  numeroGiro = signal(1);
+  sbagliate = signal<Carta[]>([]);     // "Non la so" -> vanno nel giro dopo
+  mancano = computed(() => this.giro().length - this.posizione()); // carte ancora da scorrere nel giro
+  ordineFisso = signal(localStorage.getItem('ordineFisso') === '1');
   girata = signal(false);
-  cartaAttuale = computed(() => this.mazzoStudio()[0]); // la prima della fila
+  cartaAttuale = computed(() => this.giro()[this.posizione()]);
   imparate = computed(() => this.carte().filter((c) => c.livello > 0).length);
-  percentuale = computed(() => (this.carte().length ? Math.round((this.imparate() / this.carte().length) * 100) : 0));
+  percentuale = computed(() => (this.giro().length ? Math.round((this.posizione() / this.giro().length) * 100) : 0));
 
   // Modifica carta
   bozza!: Carta;
@@ -157,35 +162,65 @@ export class App {
     this.preparaMazzo();
   }
 
-  // Solo le carte che non sai ancora, mescolate
-  preparaMazzo() {
-    const m = this.carte()
-      .filter((c) => c.livello === 0)
+  // Ordine fisso = come le hai create. Altrimenti mescolate.
+  private ordina(carte: Carta[]): Carta[] {
+    if (this.ordineFisso()) return [...carte].sort((a, b) => a.creata - b.creata);
+    return carte
       .map((c) => ({ c, r: Math.random() }))
       .sort((a, b) => a.r - b.r)
       .map((x) => x.c);
-    this.mazzoStudio.set(m);
+  }
+
+  // Nuovo studio: solo le carte che non sai ancora
+  preparaMazzo() {
+    this.giro.set(this.ordina(this.carte().filter((c) => c.livello === 0)));
+    this.posizione.set(0);
+    this.numeroGiro.set(1);
+    this.sbagliate.set([]);
     this.girata.set(false);
+  }
+
+  cambiaOrdine() {
+    this.ordineFisso.update((v) => !v);
+    localStorage.setItem('ordineFisso', this.ordineFisso() ? '1' : '0');
+    this.preparaMazzo();
+    this.avvisa(this.ordineFisso() ? 'Ordine fisso' : 'Ordine mescolato');
   }
 
   gira() {
     this.girata.update((v) => !v);
   }
 
+  // Ogni risposta fa andare avanti di una carta.
   // "La so": la carta esce e non torna più.
-  // "Non la so": la carta va in fondo alla fila e torna dopo.
+  // "Non la so": la carta torna nel giro successivo.
   async rispondi(laSo: boolean) {
     const c = this.cartaAttuale();
     if (!c?.id) return;
-    const [, ...resto] = this.mazzoStudio();
     if (laSo) {
       await db.carte.update(c.id, { livello: 1 });
       this.carte.update((tutte) => tutte.map((x) => (x.id === c.id ? { ...x, livello: 1 } : x)));
-      this.mazzoStudio.set(resto);
     } else {
-      this.mazzoStudio.set([...resto, c]);
+      this.sbagliate.update((l) => [...l, c]);
     }
     this.girata.set(false);
+
+    if (this.posizione() + 1 < this.giro().length) {
+      this.posizione.update((p) => p + 1);
+      return;
+    }
+    // Fine del giro
+    if (this.sbagliate().length) {
+      const n = this.sbagliate().length;
+      this.giro.set(this.ordina(this.sbagliate()));
+      this.sbagliate.set([]);
+      this.posizione.set(0);
+      this.numeroGiro.update((g) => g + 1);
+      this.avvisa(`Giro ${this.numeroGiro()}: ripassa ${n === 1 ? 'la carta' : 'le ' + n + ' carte'} che non sapevi`);
+    } else {
+      this.giro.set([]); // finito: le sai tutte
+      this.posizione.set(0);
+    }
   }
 
   // Rimette tutte le carte del mazzo da studiare

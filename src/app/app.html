@@ -85,11 +85,21 @@
       @if (cartaAttuale(); as c) {
         <div class="progresso">
           <div class="progresso-testo">
-            <strong>{{ mazzoStudio().length === 1 ? 'Manca 1 carta' : 'Mancano ' + mazzoStudio().length + ' carte' }}</strong>
-            <span>{{ imparate() }} / {{ carte().length }} imparate</span>
+            <strong>Carta {{ posizione() + 1 }} di {{ giro().length }}</strong>
+            <span>Giro {{ numeroGiro() }}</span>
           </div>
-          <div class="barra" role="progressbar" [attr.aria-valuenow]="imparate()" aria-valuemin="0" [attr.aria-valuemax]="carte().length">
+          <div class="barra" role="progressbar" [attr.aria-valuenow]="posizione()" aria-valuemin="0" [attr.aria-valuemax]="giro().length">
             <div class="barra-piena" [style.width.%]="percentuale()"></div>
+          </div>
+          <div class="numeri">
+            <div><strong>{{ mancano() }}</strong><span>da scorrere</span></div>
+            <div class="rosso"><strong>{{ sbagliate().length }}</strong><span>non le so</span></div>
+            <div class="verde"><strong>{{ imparate() }}/{{ carte().length }}</strong><span>imparate</span></div>
+          </div>
+          <div class="progresso-sotto">
+            <button class="ordine" (click)="cambiaOrdine()">
+              {{ ordineFisso() ? '➡ Ordine fisso' : '🔀 Mescolate' }}
+            </button>
           </div>
         </div>
 

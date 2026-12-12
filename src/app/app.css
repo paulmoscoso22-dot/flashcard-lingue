@@ -178,3 +178,16 @@ nav button { min-height: 60px; font-size: 1rem; border-radius: 14px; }
 .progresso-testo span { font-size: 0.95rem; color: #666; }
 .barra { height: 14px; background: #e3e7f0; border-radius: 99px; overflow: hidden; }
 .barra-piena { height: 100%; background: #2f9e44; border-radius: 99px; transition: width 0.4s; }
+
+.progresso-sotto { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+.progresso-sotto span { font-size: 0.95rem; color: #666; }
+.progresso .ordine { min-height: 40px; padding: 6px 12px; font-size: 0.95rem; }
+
+.numeri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.numeri div { background: #fff; border-radius: 12px; padding: 8px 4px; text-align: center; box-shadow: 0 1px 6px rgba(0,0,0,0.06); }
+.numeri strong { display: block; font-size: 1.35rem; color: #1f2430; }
+.numeri span { font-size: 0.85rem; color: #666; }
+.numeri .rosso strong { color: #e8590c; }
+.numeri .verde strong { color: #2f9e44; }
+.progresso-sotto { justify-content: flex-end; }
+.carta { height: min(48dvh, 420px); }
